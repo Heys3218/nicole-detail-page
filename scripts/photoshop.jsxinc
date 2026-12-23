@@ -60,5 +60,20 @@ var Nicole = (function () {
             return files;
         });
     }
-    return {pixels:pixels,inspect:inspect,position:position,text:text,fit:fit,slices:slices};
+    // Ascending numeric upper limits in jin, never preformatted ranges.
+    function weightBands(values, sizeCount) {
+        check(values instanceof Array && values.length > 0 && values.length === sizeCount, "Check size count");
+        var labels = [];
+        for (var i = 0; i < values.length; i++) {
+            var n = values[i];
+            check(typeof n == "number" && isFinite(n) && n > 0 && (!i || n > values[i-1]), "Check weight limits");
+            labels.push((i ? values[i-1]+"-" : "<")+n+"\u65a4");
+        }
+        return labels;
+    }
+    function fiberLabel(percent, name) {
+        check(typeof percent == "number" && percent > 0 && percent <= 100 && typeof name == "string" && name.length > 0, "Check fiber data");
+        return percent + (percent === 100 ? "" : "%") + name;
+    }
+    return {weightBands:weightBands,fiberLabel:fiberLabel,pixels:pixels,inspect:inspect,position:position,text:text,fit:fit,slices:slices};
 }());
