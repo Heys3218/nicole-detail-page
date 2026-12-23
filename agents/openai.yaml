@@ -1,0 +1,4 @@
+interface:
+  display_name: "NICOLE 女装详情页套版"
+  short_description: "按实拍与尺码资料制作女装详情页，检查文案并按模块切片"
+  default_prompt: "使用 $nicole-detail-page 按本款素材制作详情页并检查切片。"

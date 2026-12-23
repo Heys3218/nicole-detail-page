@@ -1,0 +1,64 @@
+// Photoshop ExtendScript. Use a working duplicate. Positions are pixels.
+var Nicole = (function () {
+    function check(ok, msg) { if (!ok) throw Error(msg); }
+    function pixels(fn) {
+        var u = app.preferences.rulerUnits;
+        try { app.preferences.rulerUnits = Units.PIXELS; return fn(); }
+        finally { app.preferences.rulerUnits = u; }
+    }
+    function inspect(group, prefix) {
+        var lines = [], i, l;
+        for (i=0; i<group.layers.length; i++) {
+            l=group.layers[i];
+            lines.push((prefix||"")+l.name+" | "+l.visible+" | "+l.bounds.join(","));
+            if (l.typename=="LayerSet") lines.push(inspect(l,(prefix||"")+l.name+"/"));
+        }
+        return lines.join("\n");
+    }
+    function position(layer, cx, top) {
+        var b=layer.bounds;
+        layer.translate(Math.round(cx-(b[0].as("px")+b[2].as("px"))/2), Math.round(top-b[1].as("px")));
+    }
+    function text(layer, value, cx, top) {
+        check(layer.kind==LayerKind.TEXT, "Expected editable text");
+        layer.textItem.contents=String(value);
+        position(layer,cx,top);
+    }
+    function fit(layer,x,y,w,h,cover) {
+        var b=layer.bounds, a=b[2].value-b[0].value, c=b[3].value-b[1].value;
+        check(a>0 && c>0 && w>0 && h>0,"Empty image or frame");
+        var k=100*(cover?Math.max(w/a,h/c):Math.min(w/a,h/c));
+        layer.resize(k,k,AnchorPosition.MIDDLECENTER);
+        b=layer.bounds;
+        position(layer,x+w/2,y+(h-b[3].value+b[1].value)/2);
+    }
+    function slices(doc,folder,cuts) {
+        return pixels(function(){
+            check(doc.width.value==1080 && doc.mode==DocumentMode.RGB && doc.bitsPerChannel==BitsPerChannelType.EIGHT,"Expected 1080px RGB/8");
+            check(cuts.length>=2 && cuts[0]===0 && cuts[cuts.length-1]===doc.height.value,"Invalid endpoints");
+            var i, files=[], flat, part, opts=new JPEGSaveOptions();
+            opts.quality=11;
+            for(i=1;i<cuts.length;i++){
+                check(typeof cuts[i]=="number" && cuts[i]===Math.floor(cuts[i]) && cuts[i]>cuts[i-1],"Invalid cut");
+                files.push(new File(folder.fsName+"/1("+i+").jpg"));
+            }
+            check(!folder.exists || folder.getFiles().length===0,"Use a fresh output folder");
+            check(folder.exists || folder.create(),"Cannot create output");
+            app.activeDocument=doc;
+            flat=doc.duplicate("Nicole export",true);
+            try {
+                for(i=1;i<cuts.length;i++){
+                    part=flat.duplicate();
+                    try {
+                        part.crop([0,cuts[i-1],1080,cuts[i]]);
+                        check(!files[i-1].exists,"File already exists");
+                        part.saveAs(files[i-1],opts,true,Extension.LOWERCASE);
+                        check(files[i-1].exists,"Export failed");
+                    } finally { part.close(SaveOptions.DONOTSAVECHANGES); }
+                }
+            } finally { flat.close(SaveOptions.DONOTSAVECHANGES); app.activeDocument=doc; }
+            return files;
+        });
+    }
+    return {pixels:pixels,inspect:inspect,position:position,text:text,fit:fit,slices:slices};
+}());
